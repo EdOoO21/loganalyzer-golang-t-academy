@@ -27,3 +27,7 @@ go.work.sum
 *.env
 
 bin
+
+testcases/
+coverage.html
+coverage.txt
