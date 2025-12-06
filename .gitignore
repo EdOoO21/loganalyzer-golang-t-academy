@@ -31,3 +31,9 @@ bin
 testcases/
 coverage.html
 coverage.txt
+
+access1.log
+access2.log
+main
+stats.*
+.vscode/

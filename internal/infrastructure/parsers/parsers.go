@@ -62,6 +62,7 @@ func (c *Parser) ParseTime(t string) (*time.Time, error) {
 		"2006-01-02T15:04:05",
 		"2006-01-02T15:04:05Z",
 		"2006-01-02T15:04:05-07:00",
+		"02/Jan/2006:15:04:05 -0700",
 	}
 	var res time.Time
 	for _, layout := range layouts {
@@ -89,4 +90,28 @@ func (c *Parser) ParseInt(s string) (int, error) {
 		}
 		return val, nil
 	}
+}
+
+func (p *Parser) ParseLogData(matches []string, from, to time.Time) (*domain.LogData, error) {
+	timeLocal, err := p.ParseTime(matches[3])
+	if err != nil {
+		return nil, err
+	}
+
+	statusCode, err := p.ParseInt(matches[7])
+	if err != nil {
+		return nil, err
+	}
+
+	bodyBytesSend, err := p.ParseInt(matches[8])
+	if err != nil {
+		return nil, err
+	}
+
+	if !((timeLocal.After(from) || from.IsZero()) &&
+		(timeLocal.Before(to) || to.IsZero())) {
+		return nil, nil
+	}
+
+	return domain.NewLogData(matches, *timeLocal, statusCode, bodyBytesSend), nil
 }

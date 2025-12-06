@@ -10,11 +10,12 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/hw3-logs/internal/infrastructure/io_handlers/iowriter"
 )
 
-func TestWriteStats_JSON(t *testing.T) {
+func TestJsonWriter_Write(t *testing.T) {
 	tmp, err := os.CreateTemp("", "out.json")
 	if err != nil {
 		t.Fatalf("cannot create temp: %v", err)
 	}
+
 	defer os.Remove(tmp.Name())
 	tmp.Close()
 
@@ -34,10 +35,9 @@ func TestWriteStats_JSON(t *testing.T) {
 		},
 	}
 
-	w := &iowriter.IOWriter{}
-	err = w.WriteStats(stats, "json", tmp.Name())
-	if err != nil {
-		t.Fatalf("WriteStats returned error: %v", err)
+	w := &iowriter.JsonWriter{}
+	if err := w.Write(stats, tmp.Name()); err != nil {
+		t.Fatalf("JsonWriter.Write returned error: %v", err)
 	}
 
 	data, err := os.ReadFile(tmp.Name())
@@ -50,14 +50,16 @@ func TestWriteStats_JSON(t *testing.T) {
 		t.Fatalf("invalid JSON written: %v", err)
 	}
 
-	// проверяем что ключи есть
 	if output["totalRequestsCount"] != float64(2) {
 		t.Errorf("expected totalRequestsCount=2, got %v", output["totalRequestsCount"])
 	}
 }
 
-func TestWriteStats_Markdown(t *testing.T) {
-	tmp, _ := os.CreateTemp("", "out.md")
+func TestMDWriter_Write(t *testing.T) {
+	tmp, err := os.CreateTemp("", "out.md")
+	if err != nil {
+		t.Fatalf("cannot create temp: %v", err)
+	}
 	defer os.Remove(tmp.Name())
 	tmp.Close()
 
@@ -67,10 +69,9 @@ func TestWriteStats_Markdown(t *testing.T) {
 		MaxSizeResponse:   300,
 	}
 
-	w := &iowriter.IOWriter{}
-	err := w.WriteStats(stats, "markdown", tmp.Name())
-	if err != nil {
-		t.Fatalf("WriteStats returned error: %v", err)
+	w := &iowriter.MDWriter{}
+	if err := w.Write(stats, tmp.Name()); err != nil {
+		t.Fatalf("MDWriter.Write returned error: %v", err)
 	}
 
 	content, err := os.ReadFile(tmp.Name())
@@ -81,13 +82,5 @@ func TestWriteStats_Markdown(t *testing.T) {
 	str := string(content)
 	if !strings.Contains(str, "Total: 10 requests") {
 		t.Errorf("markdown missing total requests: %s", str)
-	}
-}
-
-func TestWriteStats_InvalidFormat(t *testing.T) {
-	w := &iowriter.IOWriter{}
-	err := w.WriteStats(&domain.Stats{}, "xml", "out")
-	if err == nil {
-		t.Fatal("expected error for invalid format, got nil")
 	}
 }

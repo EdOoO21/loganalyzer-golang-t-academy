@@ -1,6 +1,7 @@
 package application
 
 import (
+	"os"
 	"time"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/hw3-logs/internal/domain"
@@ -9,12 +10,15 @@ import (
 type Parser interface {
 	ParseInt(s string) (int, error)
 	ParseTime(t string) (*time.Time, error)
+	ParseLogData(matches []string, from, to time.Time) (*domain.LogData, error)
 }
 
-type Reader interface {
-	AnalyzeFile(path string, processLine func(matches []string) error) error
+type FileAnalyzer interface {
+	ReadLine(file *os.File) <-chan []string
+	Open(path string) (*os.File, error)
+	Close(file *os.File)
 }
 
-type Writer interface {
-	WriteStats(stats *domain.Stats, format, output string) error
+type StatsWriter interface {
+	Write(stats *domain.Stats, output string) error
 }

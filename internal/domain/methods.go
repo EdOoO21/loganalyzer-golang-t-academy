@@ -1,40 +1,9 @@
 package domain
 
 import (
-	"fmt"
 	"math"
 	"sort"
-	"time"
 )
-
-func NewConfig(paths []string, format, output string, from, to time.Time) *Config {
-	return &Config{
-		Paths:  paths,
-		Format: format,
-		Output: output,
-		From:   from,
-		To:     to,
-	}
-}
-
-func NewStats() *Stats {
-	return &Stats{
-		TotalRequests:     0,
-		MaxSizeResponse:   0,
-		TotalSizeResponse: 0,
-		SizeResponses:     make([]int, 0),
-		CodeResponses:     make(map[int]int),
-		ResourceRates:     make(map[string]int),
-		DayDistribution:   make(map[string]*DateStat),
-		Protocols:         make(map[string]struct{}),
-	}
-}
-func NewDateStat(weekday string) *DateStat {
-	return &DateStat{
-		Weekday: weekday,
-		Count:   1,
-	}
-}
 
 func (s *Stats) GetProtocolsList() []string {
 	list := make([]string, 0, len(s.Protocols))
@@ -52,23 +21,88 @@ func (s *Stats) GetFiles() []string {
 	return files
 }
 
-func (s *Stats) GetResources() []string {
-	sources := make([]string, 0)
+func (s *Stats) GetResourceRates() []ResourseRates {
+	resourceRates := make([]ResourseRates, 0)
 	for k, v := range s.ResourceRates {
-		sources = append(sources, fmt.Sprintf("SOURCE: %s - amount of requests: %v\n", k, v))
+		resourceRates = append(resourceRates, ResourseRates{
+			Resource:           k,
+			TotalRequestsCount: v,
+		})
 	}
-	return sources
+	return resourceRates
 }
 
-func (s *Stats) GetDayDistribution() []string {
-	days := make([]string, 0)
-	for k, v := range s.DayDistribution {
-		days = append(days, fmt.Sprintf("DATE: %s - weekday: %s - amount of requests: %v\n", k, v.Weekday, v.Count))
+func (s *Stats) GetResponseSizeInBytes() map[string]int {
+	average := 0
+	if s.TotalRequests > 0 {
+		average = s.TotalSizeResponse / s.TotalRequests
 	}
-	return days
+	responseSizeInBytes := map[string]int{
+		"average": average,
+		"max":     s.MaxSizeResponse,
+		"p95":     s.calculateP95(),
+	}
+	return responseSizeInBytes
 }
 
-func (s *Stats) CalculateP95() int {
+func (s *Stats) GetResponseCodes() []map[string]int {
+	responseCodes := make([]map[string]int, 0)
+	for k, v := range s.CodeResponses {
+		responseCodes = append(responseCodes, map[string]int{
+			"code":                k,
+			"totalResponsesCount": v,
+		})
+	}
+	return responseCodes
+}
+
+func (s *Stats) GetRequestsPerDate() []RequestsPerDate {
+	requestsPerDate := make([]RequestsPerDate, 0)
+	for k, stru := range s.DayDistribution {
+		percetage := 0.0
+		if s.TotalRequests > 0 {
+			percetage = (float64(stru.Count) * 100.0) / float64(s.TotalRequests)
+		}
+		requestsPerDate = append(requestsPerDate, RequestsPerDate{
+			Date:                    k,
+			Weekday:                 stru.Weekday,
+			TotalRequestsCount:      stru.Count,
+			TotalRequestsPercentage: percetage,
+		})
+	}
+	return requestsPerDate
+}
+
+func (s *Stats) DataToMap() map[string]any {
+	data := map[string]any{
+		"files":               s.GetFiles(),
+		"totalRequestsCount":  s.TotalRequests,
+		"responseSizeInBytes": s.GetResponseSizeInBytes(),
+		"resources":           s.GetResourceRates(),
+		"responseCodes":       s.GetResponseCodes(),
+		"requestsPerDate":     s.GetRequestsPerDate(),
+		"uniqueProtocols":     s.GetProtocolsList(),
+	}
+	return data
+}
+
+func (s *Stats) SetStats(data *LogData) {
+	s.TotalRequests += 1
+	s.MaxSizeResponse = max(s.MaxSizeResponse, data.bodyBytesSend)
+	s.TotalSizeResponse += data.bodyBytesSend
+	s.SizeResponses = append(s.SizeResponses, data.bodyBytesSend)
+	s.CodeResponses[data.statusCode] += 1
+	s.ResourceRates[data.resoursePath] += 1
+	date := data.timeLocal.Format("2006-01-02")
+	if _, ok := s.DayDistribution[date]; !ok {
+		s.DayDistribution[date] = NewDateStat(data.timeLocal.Weekday().String())
+	} else {
+		s.DayDistribution[date].Count += 1
+	}
+	s.Protocols[data.protocol] = struct{}{}
+}
+
+func (s *Stats) calculateP95() int {
 	sizes := s.SizeResponses
 	if len(sizes) == 0 {
 		return 0
